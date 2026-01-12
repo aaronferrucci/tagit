@@ -57,7 +57,7 @@ my $debug_print;
   use lib('MP3-Tag-1.15/lib');
   use MP3::Tag;
   # blacklisted podcasts with missing or misleading titles
-  my @blacklist = ("ACM ByteCast", "Freakonomics Radio", "On the Media", "Planet Money", "The Indicator from Planet Money", "What Bitcoin Did");
+  my @blacklist = ("ACM ByteCast", "Freakonomics Radio", "On the Media", "Planet Money", "The Indicator from Planet Money");
   for my $podcast (sort keys %db) {
     my $dir = "$podcastbase/$podcast";
     my $blacklisted = grep {/$podcast/} @blacklist;
@@ -137,8 +137,6 @@ $msg .= << 'EOT';
 deploy:
 	mkdir -p 'Planet Money'
 	-mv *pmoney* 'Planet Money'
-	mkdir -p WBD
-	-mv _WBD?* WBD?* WBD
 	mkdir -p 'The Indicator'
 	-mv *indic* 'The Indicator'
 EOT
