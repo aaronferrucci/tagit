@@ -1,6 +1,8 @@
 # tagit
 
-dependency: MP3-Tag-1.5, unzip it locally
+Copies podcast episodes from rhythmbox, tags them, and syncs them to a garmin watch.
+
+dependencies: python3, id3v2, gio
 
 ## Usage
 

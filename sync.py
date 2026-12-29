@@ -6,7 +6,7 @@ Files are compared by name:
   on laptop only:  copied to the watch
   on watch only:   deleted from the watch (after confirmation)
 
-"On the laptop" means listed in sync.list, which tagit.pl generates from
+"On the laptop" means listed in sync.list, which tagit.py generates from
 rhythmbox's podcast directories.
 """
 import argparse
