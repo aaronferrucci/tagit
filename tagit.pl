@@ -141,6 +141,16 @@ deploy:
 	-mv *indic* 'The Indicator'
 EOT
 
+# 'sync' (update the watch's podcast folder), not auto-run
+$msg .= << 'EOT';
+
+.PHONY: sync sync-dry-run
+sync:
+	@python3 ./sync.py
+sync-dry-run:
+	@python3 ./sync.py --dry-run
+EOT
+
 my $tit2_inc = "tit2.mk";
 $msg .= "\ninclude $tit2_inc\n";
 
@@ -181,7 +191,9 @@ EOT
 for my $podcast (sort keys %db) {
   $msg .= join("", map {"\trm -f \"$_\"\n"} (sort @{$db{$podcast}}));
 }
+my $sync_list = "sync.list";
 $msg .= << "EOT";
+\trm -f $sync_list
 \trm $tit2_inc
 \trm Makefile
 EOT
@@ -193,4 +205,11 @@ close($fh);
 
 open($fh, '>', $tit2_inc);
 print $fh $msg2;
+close($fh);
+
+# the episodes that belong on the watch, for sync.py
+open($fh, '>', $sync_list) or die "Can't write '$sync_list'";
+for my $podcast (sort keys %db) {
+  print $fh map {"$_\n"} (sort @{$db{$podcast}});
+}
 close($fh);
