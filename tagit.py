@@ -19,6 +19,7 @@ from urllib.parse import unquote
 
 HOME = os.path.expanduser('~')
 LIST = 'sync.list'
+RHYTHMBOX_DB = os.path.join(HOME, '.local/share/rhythmbox/rhythmdb.xml')
 
 
 def find_episodes(music_dir):
@@ -39,15 +40,16 @@ def find_episodes(music_dir):
   return episodes
 
 
-def read_titles(db):
-  """Map path to title, for the local files in rhythmbox's db."""
-  titles = {}
+def read_db(db):
+  """Yield (path, title, hidden) for the local files in rhythmbox's db.
+
+  Hidden entries are deleted episodes.
+  """
   for entry in ET.parse(db).getroot().findall('entry'):
     location = entry.findtext('location') or ''
-    # hidden entries are deleted episodes
-    if location.startswith('file://') and entry.findtext('hidden') != '1':
-      titles[unquote(location[len('file://'):])] = entry.findtext('title') or ''
-  return titles
+    if location.startswith('file://'):
+      path = unquote(location[len('file://'):])
+      yield path, entry.findtext('title') or '', entry.findtext('hidden') == '1'
 
 
 def copy_and_tag(source, target, tags):
@@ -66,7 +68,7 @@ def copy_and_tag(source, target, tags):
 def main():
   parser = argparse.ArgumentParser(description='copy and tag podcast episodes from rhythmbox.')
   parser.add_argument('--music', default=os.path.join(HOME, 'Music'), help='podcast storage (default: %(default)s)')
-  parser.add_argument('--db', default=os.path.join(HOME, '.local/share/rhythmbox/rhythmdb.xml'),
+  parser.add_argument('--db', default=RHYTHMBOX_DB,
                       help="rhythmbox's db (default: %(default)s)")
   parser.add_argument('--out', default=os.path.dirname(os.path.abspath(__file__)),
                       help='output directory (default: %(default)s)')
@@ -77,7 +79,7 @@ def main():
   episodes = find_episodes(args.music)
   if not episodes:
     sys.exit("No episodes in %s, nothing changed." % args.music)
-  titles = read_titles(args.db)
+  titles = {path: title for path, title, hidden in read_db(args.db) if not hidden}
 
   # remove last run's episodes that are gone from rhythmbox
   listfile = os.path.join(args.out, LIST)

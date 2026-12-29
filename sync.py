@@ -15,7 +15,10 @@ import os
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from urllib.parse import quote
+
+from tagit import RHYTHMBOX_DB, read_db
 
 GARMIN_USB_VENDOR = '091e'
 # leave some room on the watch for filesystem overhead
@@ -64,6 +67,21 @@ def read_list(filename):
   return names
 
 
+def read_labels(db):
+  """Map file name to "podcast: title", including rhythmbox's deleted episodes."""
+  current, deleted = {}, {}
+  try:
+    for path, title, hidden in read_db(db):
+      if title:
+        podcast = os.path.basename(os.path.dirname(path))
+        labels = deleted if hidden else current
+        labels.setdefault(os.path.basename(path), set()).add("%s: %s" % (podcast, title))
+  except (OSError, ET.ParseError) as e:
+    print("warning: can't read titles from rhythmbox (%s), showing file names" % e)
+  # A name shared by several episodes is ambiguous, so it gets no label.
+  return {name: next(iter(labels)) for name, labels in {**deleted, **current}.items() if len(labels) == 1}
+
+
 def watch_files(podcast_dir):
   """Map name to size, for mp3 files directly inside podcast_dir."""
   with os.scandir(podcast_dir) as entries:
@@ -94,6 +112,7 @@ def main():
   parser.add_argument('--dry-run', '-n', action='store_true', help='show the plan, change nothing')
   parser.add_argument('--list', default='sync.list', help='file listing the wanted episodes (default: %(default)s)')
   parser.add_argument('--podcast-dir', help='sync to this directory instead of looking for a watch (for testing)')
+  parser.add_argument('--db', default=RHYTHMBOX_DB, help="rhythmbox's db, for titles (default: %(default)s)")
   args = parser.parse_args()
 
   wanted = read_list(args.list)
@@ -109,6 +128,10 @@ def main():
   if missing:
     sys.exit("These episodes need copying but aren't here. Run do.sh first.\n  " + "\n  ".join(missing))
 
+  labels = read_labels(args.db)
+  def label(name):
+    return labels.get(name, name)
+
   print("watch: %s" % podcast_dir)
   print("\nkeep (%d):" % len(keep))
   for name in keep:
@@ -119,10 +142,10 @@ def main():
             % (os.path.getsize(local[name]), on_watch[name]))
   print("\ndelete from watch (%d):" % len(to_delete))
   for name in to_delete:
-    print("  %s (%s)" % (name, mb(on_watch[name])))
+    print("  %s (%s)" % (label(name), mb(on_watch[name])))
   print("\ncopy to watch (%d):" % len(to_copy))
   for name in to_copy:
-    print("  %s (%s)" % (name, mb(os.path.getsize(local[name]))))
+    print("  %s (%s)" % (label(name), mb(os.path.getsize(local[name]))))
   print()
 
   if not to_copy and not to_delete:
@@ -147,13 +170,13 @@ def main():
     return
 
   for name in to_delete:
-    print("deleting %s" % name)
+    print("deleting %s" % label(name))
     if not gio('remove', gio_location(os.path.join(podcast_dir, name))):
-      sys.exit("Could not delete %s, stopping." % name)
+      sys.exit("Could not delete %s, stopping." % label(name))
   for name in to_copy:
-    print("copying %s" % name)
+    print("copying %s" % label(name))
     if not copy(local[name], podcast_dir):
-      sys.exit("Could not copy %s, stopping. Run sync again to continue." % name)
+      sys.exit("Could not copy %s, stopping. Run sync again to continue." % label(name))
   print("Done: deleted %d, copied %d, kept %d." % (len(to_delete), len(to_copy), len(keep)))
 
 

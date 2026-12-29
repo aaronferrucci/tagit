@@ -2,3 +2,4 @@
 .*.swp
 sync.list
 *.tmp
+__pycache__
