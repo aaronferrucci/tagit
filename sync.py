@@ -18,8 +18,6 @@ import sys
 from urllib.parse import quote
 
 GARMIN_USB_VENDOR = '091e'
-# 'make deploy' moves some episodes into these subdirectories
-LOCAL_DIRS = ['.', 'Planet Money', 'The Indicator']
 # leave some room on the watch for filesystem overhead
 SPARE_BYTES = 5 * 1000 * 1000
 
@@ -66,14 +64,6 @@ def read_list(filename):
   return names
 
 
-def find_local(name):
-  for d in LOCAL_DIRS:
-    path = os.path.join(d, name)
-    if os.path.isfile(path):
-      return path
-  return None
-
-
 def watch_files(podcast_dir):
   """Map name to size, for mp3 files directly inside podcast_dir."""
   with os.scandir(podcast_dir) as entries:
@@ -110,7 +100,7 @@ def main():
   podcast_dir = args.podcast_dir or find_podcast_dir()
   on_watch = watch_files(podcast_dir)
 
-  local = {name: find_local(name) for name in wanted}
+  local = {name: name if os.path.isfile(name) else None for name in wanted}
   to_copy = [name for name in wanted if name not in on_watch]
   to_delete = sorted(name for name in on_watch if name not in local)
   keep = [name for name in wanted if name in on_watch]
